@@ -4,6 +4,11 @@ import { services, regions, dayMs } from "../shared/constants";
 
 const count = z.int().nonnegative();
 const reading = z.number().nonnegative().nullable().catch(null);
+const identitySchema = z.object({
+	date: z.iso.date().nullable().catch(null),
+	service: z.enum(services).nullable().catch(null),
+});
+
 const schema = z
 	.looseObject({
 		date: z.iso.date(),
@@ -12,14 +17,33 @@ const schema = z
 		requests: count,
 		errors: count,
 	})
-	.refine(
-		row =>
-			row.errors <= row.requests && row.region === regions[row.service],
-	);
+	.refine(row => row.errors <= row.requests, {
+		message: "Error count exceeds request count.",
+	})
+	.refine(row => row.region === regions[row.service], {
+		message: "Unexpected region for this service.",
+	});
 
 type Raw = z.infer<typeof schema>;
 type Issue = { date: string | null; service: string | null; reason: string };
 export type RecordSet = ReturnType<typeof reconcile>;
+
+const explainInvalid = (issue: z.core.$ZodIssue): string => {
+	if (issue.code === "custom") return issue.message;
+	switch (issue.path[0]) {
+		case "date":
+			return "Invalid reporting date.";
+		case "service":
+			return "Unknown service label. Ownership could not be verified.";
+		case "region":
+			return "Missing or invalid region.";
+		case "requests":
+		case "errors":
+			return "Counts must be nonnegative integers.";
+		default:
+			return "Invalid record.";
+	}
+};
 
 export const reconcile = (input: unknown) => {
 	const rows = z.array(z.unknown()).parse(input);
@@ -28,16 +52,12 @@ export const reconcile = (input: unknown) => {
 	for (const row of rows) {
 		const result = schema.safeParse(row);
 		if (!result.success) {
-			const identity = z
-				.object({
-					date: z.iso.date().catch(""),
-					service: z.enum(services).nullable().catch(null),
-				})
-				.safeParse(row);
+			const identity = identitySchema.safeParse(row);
 			issues.push({
 				date: identity.data?.date || null,
 				service: identity.data?.service ?? null,
-				reason: "Invalid or unrecognized record excluded.",
+				reason:
+					explainInvalid(result.error.issues[0]) + " Row excluded.",
 			});
 			continue;
 		}
@@ -78,7 +98,10 @@ export const reconcile = (input: unknown) => {
 				issues.push({
 					date,
 					service,
-					reason: "Invalid or missing cost excluded. Counts retained.",
+					reason:
+						typeof row.cost_usd === "number" && row.cost_usd < 0
+							? "Unexplained negative cost excluded. Counts retained."
+							: "Invalid or missing cost excluded. Counts retained.",
 				});
 			return [{ date, service, requests, errors, latency }];
 		})
@@ -100,5 +123,11 @@ export const reconcile = (input: unknown) => {
 			if (groups.get(date + "/" + service)?.length !== 1)
 				issues.push({ date, service, reason: "Missing observation." });
 		}
+	issues.sort(
+		(a, b) =>
+			(a.date ?? "").localeCompare(b.date ?? "") ||
+			(a.service ?? "").localeCompare(b.service ?? "") ||
+			a.reason.localeCompare(b.reason),
+	);
 	return { dates, records, issues };
 };

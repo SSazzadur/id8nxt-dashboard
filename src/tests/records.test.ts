@@ -71,3 +71,36 @@ test("only missing local files permit fallback", async () => {
 		resolveInput({ ...options, local: async () => "bad" }),
 	).rejects.toThrow();
 });
+
+test("quality notes explain each exclusion without echoing untrusted fields", () => {
+	const rows = [
+		row,
+		{ ...row, date: "2024-02-30" },
+		{ ...row, region: "invalid-region" },
+		{ ...row, service: "unverified-name" },
+		{ ...row, errors: 91 },
+		{ ...row, requests: -1 },
+		null,
+	];
+	const { issues } = reconcile(rows);
+	expect(issues).toEqual(reconcile(rows.reverse()).issues);
+	const reasons = issues.map(issue => issue.reason).join(" ");
+	for (const reason of [
+		"reporting date",
+		"region",
+		"Ownership",
+		"exceeds",
+		"nonnegative",
+		"negative cost",
+	])
+		expect(reasons).toContain(reason);
+	expect(JSON.stringify(issues)).not.toContain("unverified-name");
+});
+
+test("gaps across leap day preserve the missing calendar date", () => {
+	const usage = reconcile([row, { ...row, date: "2024-02-28" }]);
+	expect(usage.dates).toEqual(["2024-02-28", "2024-02-29", "2024-03-01"]);
+	expect(
+		usage.issues.filter(issue => issue.date === "2024-02-29"),
+	).toHaveLength(8);
+});
