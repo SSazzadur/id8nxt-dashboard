@@ -11,6 +11,7 @@ const row = {
 	cost_usd: -1,
 	p95_ms: null,
 };
+
 const config = { hosted: true, review: true, local: async () => undefined };
 
 test("duplicates collapse, measurements do not discard valid counts", () => {
@@ -26,6 +27,7 @@ test("duplicates collapse, measurements do not discard valid counts", () => {
 		2,
 	);
 });
+
 test("conflicting versions are excluded regardless of order", () => {
 	const items = [
 		row,
@@ -37,6 +39,7 @@ test("conflicting versions are excluded regardless of order", () => {
 	);
 	expect(reconcile(items).records).toHaveLength(1);
 });
+
 test("review input fails closed", async () => {
 	for (const value of [undefined, "", "invalid", "[]"])
 		await expect(resolveInput({ ...config, value })).rejects.toThrow();
@@ -44,6 +47,7 @@ test("review input fails closed", async () => {
 		(await resolveInput({ ...config, value: JSON.stringify([row]) })).demo,
 	).toBeFalse();
 });
+
 test("public demo ignores private values and local files", async () => {
 	const result = await resolveInput({
 		...config,
@@ -56,6 +60,7 @@ test("public demo ignores private values and local files", async () => {
 	expect(result.demo).toBeTrue();
 	expect(result.usage.dates).toHaveLength(30);
 });
+
 test("only missing local files permit fallback", async () => {
 	const options = { ...config, hosted: false, review: false };
 	expect((await resolveInput(options)).demo).toBeTrue();
@@ -85,6 +90,7 @@ test("quality notes explain each exclusion without echoing untrusted fields", ()
 	const { issues } = reconcile(rows);
 	expect(issues).toEqual(reconcile(rows.reverse()).issues);
 	const reasons = issues.map(issue => issue.reason).join(" ");
+
 	for (const reason of [
 		"reporting date",
 		"region",

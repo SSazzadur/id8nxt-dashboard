@@ -9,7 +9,9 @@ const records = Array.from({ length: 8 }, (_, i) => ({
 	requests: i === 0 ? 400 : 100,
 	errors: i === 0 ? 10 : 0,
 }));
+
 const latest = { service: "ledger", from: null, to: null } as const;
+
 test("counts use means and rates use summed traffic", () => {
 	const { summary, complete } = calculate(reconcile(records), latest);
 	expect(summary.baseline).toEqual({
@@ -20,6 +22,7 @@ test("counts use means and rates use summed traffic", () => {
 	expect(summary.points).toBe(-1);
 	expect(complete).toBeFalse();
 });
+
 test("explicit days and ranges use matching prior totals", () => {
 	const { summary } = calculate(reconcile(records), {
 		...latest,
@@ -37,6 +40,7 @@ test("explicit days and ranges use matching prior totals", () => {
 		}).summary.history,
 	).toHaveLength(1);
 });
+
 test("missing calendar dates are not zero traffic", () => {
 	const { summary } = calculate(
 		reconcile(records.filter((_, i) => i !== 3)),
@@ -64,6 +68,7 @@ test("explain whether the current or comparison period is incomplete", () => {
 	expect(missing.summary.unavailable).toContain("reporting period");
 	expect(missing.summary.current).toBeNull();
 	expect(missing.summary.history[0].metrics).toBeNull();
+
 	const first = calculate(usage, {
 		...latest,
 		from: "2024-03-01",
@@ -74,6 +79,7 @@ test("explain whether the current or comparison period is incomplete", () => {
 
 test("a missing fleet member does not suppress a complete service comparison", () => {
 	const usage = reconcile(records);
+
 	const fleet = calculate(usage, { ...latest, service: null });
 	expect(fleet.summary.unavailable).toContain("reporting period");
 	expect(fleet.summary.current?.requests).toBe(100);

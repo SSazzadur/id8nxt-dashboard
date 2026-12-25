@@ -7,12 +7,16 @@ const respond = (body: unknown, status = 200): Response =>
 		status,
 		headers: { "Cache-Control": "private, no-store" },
 	});
+
 export const GET = async (request: Request): Promise<Response> => {
 	const filters = parseFilters(new URL(request.url).searchParams);
+
 	if (!filters)
 		return respond({ error: "Invalid service or date range." }, 400);
+
 	try {
 		const { demo, usage } = await loadUsage();
+
 		if (
 			filters.from &&
 			(!usage.dates.includes(filters.from) ||
@@ -22,6 +26,7 @@ export const GET = async (request: Request): Promise<Response> => {
 				{ error: "Dates outside the reporting period." },
 				400,
 			);
+
 		return respond({ ...calculate(usage, filters), demo });
 	} catch {
 		return respond(

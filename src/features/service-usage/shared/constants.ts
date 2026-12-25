@@ -8,7 +8,11 @@ export const regions = {
 	"web-gateway": "ap-south-1",
 	ledger: "ap-south-1",
 } as const;
+
 export type Service = keyof typeof regions;
+
 export const services = Object.keys(regions) as Service[];
+
 export const dayMs = 86400000;
+
 export const baselineDays = 7;

@@ -2,7 +2,9 @@ import { baselineDays, services, type Service } from "../shared/constants";
 import type { RecordSet } from "./records";
 
 type Observation = RecordSet["records"][number];
+
 type Totals = { requests: number; errors: number; rate: number | null };
+
 export type Selection = {
 	service: Service | null;
 	from: string | null;
@@ -11,8 +13,9 @@ export type Selection = {
 
 const totals = (rows: Observation[]): Totals | null => {
 	if (!rows.length) return null;
-	const requests = rows.reduce((sum, r) => sum + r.requests, 0);
-	const errors = rows.reduce((sum, r) => sum + r.errors, 0);
+	const requests = rows.reduce((sum, row) => sum + row.requests, 0);
+	const errors = rows.reduce((sum, row) => sum + row.errors, 0);
+
 	return {
 		requests,
 		errors,
@@ -22,24 +25,29 @@ const totals = (rows: Observation[]): Totals | null => {
 
 export const calculate = (usage: RecordSet, filters: Selection) => {
 	const { dates, records, issues } = usage;
+
 	const first = dates[0];
 	const last = dates[dates.length - 1];
 	const { service, from, to } = filters;
 	const start = dates.indexOf(from ?? last);
 	const end = dates.indexOf(to ?? last);
+
 	if (start < 0 || end < start) throw new RangeError("Invalid dates");
 	const currentDates = dates.slice(start, end + 1);
 	const span = from ? currentDates.length : baselineDays;
 	const previousDates = dates.slice(Math.max(0, start - span), start);
 	const visible = from ? currentDates : dates;
+
 	// Every series shares the same calendar so a missing day never shifts a comparison.
 	const calendar = new Map(dates.map(date => [date, [] as Observation[]]));
+
 	for (const row of records) calendar.get(row.date)?.push(row);
 
 	const summarize = (name: Service | null) => {
 		const size = name ? 1 : services.length;
 		const onDay = (date: string): Observation[] => {
 			const daily = calendar.get(date) ?? [];
+
 			return name ? daily.filter(row => row.service === name) : daily;
 		};
 
@@ -51,6 +59,7 @@ export const calculate = (usage: RecordSet, filters: Selection) => {
 		);
 
 		let unavailable: string | null = null;
+
 		if (rows.length !== expected)
 			unavailable = "Incomplete reporting period.";
 		else if (previousDates.length !== span)
@@ -59,6 +68,7 @@ export const calculate = (usage: RecordSet, filters: Selection) => {
 			unavailable = "Missing comparison data on " + missingPrevious + ".";
 
 		const prior = unavailable ? null : totals(previousDates.flatMap(onDay));
+
 		// Only counts are averaged. The rate uses pooled requests for both modes.
 		const divisor = from ? 1 : span;
 		const baseline = prior
@@ -72,13 +82,16 @@ export const calculate = (usage: RecordSet, filters: Selection) => {
 			current?.rate != null && baseline?.rate != null
 				? current.rate - baseline.rate
 				: null;
+
 		const history = visible.map(date => {
 			const group = onDay(date);
+
 			return {
 				date,
 				metrics: group.length === size ? totals(group) : null,
 			};
 		});
+
 		return {
 			current,
 			unavailable,
@@ -88,11 +101,12 @@ export const calculate = (usage: RecordSet, filters: Selection) => {
 			observed: rows.length,
 			history,
 			latency: name
-				? (rows.find(r => r.date === currentDates.at(-1))?.latency ??
-					null)
+				? (rows.find(row => row.date === currentDates.at(-1))
+						?.latency ?? null)
 				: null,
 		};
 	};
+
 	const fleet = summarize(null);
 	const summaries = services.map(name => ({
 		name,
@@ -100,6 +114,7 @@ export const calculate = (usage: RecordSet, filters: Selection) => {
 	}));
 	const rows = summaries.map(({ name, summary }) => {
 		const { history, current, points, observed, expected } = summary;
+
 		return {
 			name,
 			current,
@@ -110,12 +125,14 @@ export const calculate = (usage: RecordSet, filters: Selection) => {
 		};
 	});
 	const complete = fleet.observed === fleet.expected;
+
 	if (complete)
 		rows.sort(
 			(a, b) =>
 				(b.current?.errors ?? 0) - (a.current?.errors ?? 0) ||
 				a.name.localeCompare(b.name),
 		);
+
 	return {
 		first,
 		last,
@@ -127,11 +144,12 @@ export const calculate = (usage: RecordSet, filters: Selection) => {
 		fleetErrors: fleet.current?.errors ?? null,
 		quality: {
 			expected: visible.length * services.length,
-			observed: records.filter(r => visible.includes(r.date)).length,
+			observed: records.filter(row => visible.includes(row.date)).length,
 			issues: issues.filter(
 				i => !from || (i.date && visible.includes(i.date)),
 			),
 		},
 	};
 };
+
 export type View = ReturnType<typeof calculate> & { demo: boolean };

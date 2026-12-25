@@ -3,7 +3,9 @@ import { isDeepStrictEqual } from "node:util";
 import { services, regions, dayMs } from "../shared/constants";
 
 const count = z.int().nonnegative();
+
 const reading = z.number().nonnegative().nullable().catch(null);
+
 const identitySchema = z.object({
 	date: z.iso.date().nullable().catch(null),
 	service: z.enum(services).nullable().catch(null),
@@ -25,11 +27,22 @@ const schema = z
 	});
 
 type Raw = z.infer<typeof schema>;
+
 type Issue = { date: string | null; service: string | null; reason: string };
-export type RecordSet = ReturnType<typeof reconcile>;
+
+type Observation = Pick<Raw, "date" | "service" | "requests" | "errors"> & {
+	latency: number | null;
+};
+
+export type RecordSet = {
+	dates: string[];
+	records: Observation[];
+	issues: Issue[];
+};
 
 const explainInvalid = (issue: z.core.$ZodIssue): string => {
 	if (issue.code === "custom") return issue.message;
+
 	switch (issue.path[0]) {
 		case "date":
 			return "Invalid reporting date.";
@@ -45,12 +58,14 @@ const explainInvalid = (issue: z.core.$ZodIssue): string => {
 	}
 };
 
-export const reconcile = (input: unknown) => {
+export const reconcile = (input: unknown): RecordSet => {
 	const rows = z.array(z.unknown()).parse(input);
 	const issues: Issue[] = [];
 	const groups = new Map<string, Raw[]>();
+
 	for (const row of rows) {
 		const result = schema.safeParse(row);
+
 		if (!result.success) {
 			const identity = identitySchema.safeParse(row);
 			issues.push({
@@ -61,9 +76,11 @@ export const reconcile = (input: unknown) => {
 			});
 			continue;
 		}
+
 		const record = result.data;
 		const key = record.date + "/" + record.service;
 		const group = groups.get(key) ?? [];
+
 		if (group.some(other => isDeepStrictEqual(other, record))) {
 			issues.push({
 				date: record.date,
@@ -72,28 +89,35 @@ export const reconcile = (input: unknown) => {
 			});
 			continue;
 		}
+
 		group.push(record);
 		groups.set(key, group);
 	}
+
 	const records = Array.from(groups.values())
 		.flatMap(group => {
 			const row = group[0];
 			const { date, service, requests, errors } = row;
+
 			if (group.length > 1) {
 				issues.push({
 					date,
 					service,
 					reason: "Conflicting records excluded.",
 				});
+
 				return [];
 			}
+
 			const latency = reading.parse(row.p95_ms);
+
 			if (latency === null)
 				issues.push({
 					date,
 					service,
 					reason: "Latency unavailable. Counts retained.",
 				});
+
 			if (reading.parse(row.cost_usd) === null)
 				issues.push({
 					date,
@@ -103,6 +127,7 @@ export const reconcile = (input: unknown) => {
 							? "Unexplained negative cost excluded. Counts retained."
 							: "Invalid or missing cost excluded. Counts retained.",
 				});
+
 			return [{ date, service, requests, errors, latency }];
 		})
 		.sort(
@@ -110,24 +135,32 @@ export const reconcile = (input: unknown) => {
 				a.date.localeCompare(b.date) ||
 				a.service.localeCompare(b.service),
 		);
+
 	if (!records.length) throw new Error("No usable observations");
+
 	const first = Date.parse(records[0].date);
 	const last = Date.parse(records[records.length - 1].date);
 	const length = 1 + (last - first) / dayMs;
+
 	if (length > 366) throw new Error("Unsupported reporting span");
+
 	const dates = Array.from({ length }, (_, i) =>
 		new Date(first + i * dayMs).toISOString().slice(0, 10),
 	);
-	for (const date of dates)
+
+	for (const date of dates) {
 		for (const service of services) {
 			if (groups.get(date + "/" + service)?.length !== 1)
 				issues.push({ date, service, reason: "Missing observation." });
 		}
+	}
+
 	issues.sort(
 		(a, b) =>
 			(a.date ?? "").localeCompare(b.date ?? "") ||
 			(a.service ?? "").localeCompare(b.service ?? "") ||
 			a.reason.localeCompare(b.reason),
 	);
+
 	return { dates, records, issues };
 };
