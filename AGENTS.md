@@ -1,8 +1,8 @@
 ## Project memory
 
-Read `docs/README.md` and `docs/decisions.md` at the start of each session when present. These private notes are intentionally absent from public checkouts. Follow the current user's instructions and use `docs/implementation-plan.md` for progress. Keep the handoff, decisions and checks current.
+At the start of each session, read `docs/README.md` and `docs/decisions.md` before working when present. These are local, Git-ignored notes and may be absent in a fresh checkout. Follow the user's latest instructions if they change the recorded context.
 
-Before a local commit, review the staged paths and diff. Exclude credentials, environment files, private inputs, internal notes, screenshots and browser artifacts. Never change environment files directly or indirectly without prior user approval for the specific paths and contents.
+When progress, findings, or open questions change, update the handoff in `docs/README.md` in the same turn. Record agreed product and engineering decisions and their rationale in `docs/decisions.md`. Keep proposals separate from decisions and preserve the history when a choice changes. Keep confidential source material, raw data, and credentials out of these notes.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

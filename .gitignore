@@ -82,3 +82,7 @@ playwright-report/
 blob-report/
 test-results/
 traces/
+
+# Local brand files
+/public/id8nxt-black.svg
+/public/id8nxt-white.svg
