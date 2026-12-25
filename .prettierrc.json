@@ -1,0 +1,8 @@
+{
+	"useTabs": true,
+	"tabWidth": 4,
+	"arrowParens": "avoid",
+	"semi": true,
+	"singleQuote": false,
+	"jsxSingleQuote": false
+}
