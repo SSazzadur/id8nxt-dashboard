@@ -9,9 +9,33 @@ const geistSans = Geist({
 	subsets: ["latin"],
 });
 
+const title = "ID8NXT · Service overview";
+const description =
+	"Daily requests, error rates and trends across eight services.";
+
+const socialImage = {
+	url: "/service-overview.png",
+	width: 1200,
+	height: 630,
+	alt: "ID8NXT service usage dashboard with a blue wave illustration",
+};
+
 export const metadata: Metadata = {
-	title: "ID8NXT · Service overview",
-	description: "Daily requests, errors and error rates by service.",
+	metadataBase: new URL("https://id8nxt-dashboard.vercel.app"),
+	title,
+	description,
+	openGraph: {
+		type: "website",
+		title,
+		description,
+		images: [socialImage],
+	},
+	twitter: {
+		card: "summary_large_image",
+		title,
+		description,
+		images: [socialImage],
+	},
 };
 
 const RootLayout = ({ children }: { children: ReactNode }): ReactElement => {
