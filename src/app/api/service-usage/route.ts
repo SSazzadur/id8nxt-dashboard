@@ -1,37 +1,28 @@
-import { loadUsage } from "@/features/service-usage/server/load";
-import { calculate } from "@/features/service-usage/server/metrics";
-import { parseFilters } from "@/features/service-usage/shared/filters";
+import { calculateMetrics } from "@/features/service-usage/server/calculate-metrics";
+import { loadServiceUsage } from "@/features/service-usage/server/load-service-usage";
+import { projectUsage } from "@/features/service-usage/server/project-usage";
+import { UsageDataError } from "@/features/service-usage/server/reconcile-service-usage";
+import { parseUsageFilters } from "@/features/service-usage/shared/usage-filters";
 
-const respond = (body: unknown, status = 200): Response =>
-	Response.json(body, {
-		status,
-		headers: { "Cache-Control": "private, no-store" },
-	});
+const headers = { "Cache-Control": "no-store" };
 
 export const GET = async (request: Request): Promise<Response> => {
-	const filters = parseFilters(new URL(request.url).searchParams);
-
-	if (!filters)
-		return respond({ error: "Invalid service or date range." }, 400);
+	const parsed = parseUsageFilters(new URL(request.url).searchParams);
+	if ("error" in parsed)
+		return Response.json(parsed, { status: 400, headers });
 
 	try {
-		const { demo, usage } = await loadUsage();
-
-		if (
-			filters.from &&
-			(!usage.dates.includes(filters.from) ||
-				!usage.dates.includes(filters.to ?? ""))
-		)
-			return respond(
-				{ error: "Dates outside the reporting period." },
-				400,
-			);
-
-		return respond({ ...calculate(usage, filters), demo });
-	} catch {
-		return respond(
-			{ error: "Unable to load usage records. Check the data source." },
-			500,
-		);
+		const snapshot = calculateMetrics(await loadServiceUsage());
+		const view = projectUsage(snapshot, parsed.filters);
+		return Response.json(view, {
+			status: "error" in view ? 400 : 200,
+			headers,
+		});
+	} catch (error) {
+		const message =
+			error instanceof UsageDataError
+				? error.message
+				: "Unable to prepare service usage. Try again later.";
+		return Response.json({ error: message }, { status: 500, headers });
 	}
 };
