@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
 
-import { initialUsage } from "@/features/service-usage/server/initial-usage";
 import { reconcileRows } from "@/features/service-usage/server/reconcile-service-usage";
 import {
 	serviceRegions,
@@ -11,6 +10,8 @@ import { fetchUsage } from "@/features/service-usage/shared/fetch-usage";
 // Bun runs outside Next's server module graph. Exercise the real GET and
 // snapshot builder with a fixture in place of the private file.
 mock.module("server-only", () => ({}));
+const { initialUsage } =
+	await import("@/features/service-usage/server/initial-usage");
 const loader =
 	await import("@/features/service-usage/server/load-service-usage");
 const { GET } = await import("@/app/api/service-usage/route");
@@ -48,15 +49,20 @@ beforeEach(() => {
 });
 afterEach(() => mock.restore());
 
-test("direct filtered page loads one projected view from the trusted origin", async () => {
+test("initial render matches the API without a loopback request", async () => {
 	const result = await initialUsage({
 		service: "ledger",
 		...range,
 		extra: "ignored",
 	});
-	expect(requests).toEqual([
-		endpoint + "?service=ledger&from=2024-02-29&to=2024-03-01",
-	]);
+	expect(requests).toEqual([]);
+	expect(loader.loadServiceUsage).toHaveBeenCalledTimes(1);
+
+	const response = await GET(
+		new Request(endpoint + "?service=ledger&from=2024-02-29&to=2024-03-01"),
+	);
+
+	expect(result.data).toEqual(await response.json());
 	expect(result.rejected).toEqual([]);
 	expect(result.data?.summary.selected?.service).toBe("ledger");
 	expect(result.data?.summary.current?.requests).toBe(200);
@@ -83,8 +89,7 @@ test("duplicate services recover to the requested dates only", async () => {
 		service: ["ledger", "ledger"],
 		...range,
 	});
-	expect(requests).toHaveLength(2);
-	expect(requests[0]).toContain("service=ledger&service=ledger");
+	expect(loader.loadServiceUsage).toHaveBeenCalledTimes(1);
 	expect(result.rejected).toEqual(["service"]);
 	expect(result.data?.filters).toEqual({ service: null, ...range });
 });
@@ -98,11 +103,11 @@ test("bounds recovery preserves a valid service and terminates after two correct
 		from: null,
 		to: null,
 	});
-	expect(requests).toHaveLength(2);
+	expect(loader.loadServiceUsage).toHaveBeenCalledTimes(2);
 	const both = await initialUsage({ service: "bad", ...invalid });
 	expect(both.rejected).toEqual(["service", "range"]);
-	expect(requests).toHaveLength(5);
-	expect(requests.at(-1)).toBe(endpoint);
+	expect(loader.loadServiceUsage).toHaveBeenCalledTimes(4);
+	expect(requests).toEqual([]);
 });
 
 test("success and unexpected loader failures are uncached and failures stay scoped", async () => {
@@ -122,7 +127,7 @@ test("success and unexpected loader failures are uncached and failures stay scop
 		data: null,
 		rejected: [],
 	});
-	expect(requests).toEqual([endpoint + "?service=ledger"]);
+	expect(requests).toEqual([]);
 	await expect(fetchUsage("", { origin })).rejects.toMatchObject({
 		status: 500,
 		fields: [],
@@ -142,11 +147,6 @@ test("retry after an initial failure recovers an out-of-bounds range under the s
 		from: null,
 		to: null,
 	});
-	const requested =
-		endpoint + "?service=ledger&from=2020-01-01&to=2024-03-01";
-	expect(requests).toEqual([
-		requested,
-		requested,
-		endpoint + "?service=ledger",
-	]);
+	expect(loader.loadServiceUsage).toHaveBeenCalledTimes(3);
+	expect(requests).toEqual([]);
 });

@@ -10,6 +10,12 @@ import {
 } from "./reconcile-service-usage";
 
 export const loadServiceUsage = async (): Promise<ServiceUsage> => {
+	const configured = process.env.SERVICE_USAGE_JSON;
+
+	if (configured !== undefined) {
+		return reconcileServiceUsage(configured);
+	}
+
 	const path = join(process.cwd(), "src/data/service-usage.json");
 	let input: string;
 

@@ -32,9 +32,15 @@ bun run dev
 ```
 
 Open the [overview](http://127.0.0.1:3000/) or [search detail](http://127.0.0.1:3000/?service=search).
-The server-side HTTP client calls port 3000 on loopback. The launch scripts
-use Next.js defaults, so check that the app starts on port 3000.
-Free port 3000 before starting. Stop development before running production.
+Use the port printed by Next.js if 3000 is busy.
+
+### Vercel
+
+For a Git deployment without the local file, configure the server-only
+`SERVICE_USAGE_JSON` variable with the full JSON array and redeploy.
+It takes precedence over the file. Never use a public variable for this.
+Protect the page and API before loading private records. Anyone with access
+can read report values.
 
 ## Explore services
 
@@ -172,8 +178,8 @@ The dashboard never substitutes fleet results for a failed service request.
 
 ### Requests and caching
 
-Next.js requests the filtered view over loopback HTTP before rendering the
-page. TanStack Query reuses that response under the exact applied service and
+The initial render and API share one server-side report function. The page
+loads its first report without making a request to its own server. TanStack Query reuses that response under the exact applied service and
 dates. Typing in the selector and drafting dates stay local. Committing a
 selection updates the URL through nuqs and fetches only an uncached view.
 Back and Forward reuse cached views. Changing filters cancels obsolete
@@ -181,7 +187,7 @@ requests and hides previous figures while the new view loads.
 
 All HTTP responses use `Cache-Control: no-store`. Successful views stay fresh
 in the page's in-memory cache until eviction or reload. Each API request
-reads and reconciles the whole file. **Reload after replacing the dataset**
+reads and reconciles the configured input. **Reload after replacing the dataset**
 to clear earlier views and refresh the date bounds.
 
 ## Verification
@@ -207,6 +213,5 @@ date ranges.
 
 ## What I would change
 
-For a hosted deployment, replace the fixed loopback request with a shared
-server-side report function and load private data from a protected source.
-Restrict access to both the page and API before using private data.
+For a larger dataset, move the source into protected storage and cache
+validated reports by dataset version to avoid repeated parsing.
