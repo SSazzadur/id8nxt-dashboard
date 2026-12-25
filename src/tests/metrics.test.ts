@@ -51,3 +51,32 @@ test("missing calendar dates are not zero traffic", () => {
 		).summary.current?.rate,
 	).toBeNull();
 });
+
+test("explain whether the current or comparison period is incomplete", () => {
+	const usage = reconcile(records.filter((_, i) => i !== 3));
+	const view = calculate(usage, latest);
+	expect(view.summary.unavailable).toContain("2024-03-04");
+	const missing = calculate(usage, {
+		...latest,
+		from: "2024-03-04",
+		to: "2024-03-04",
+	});
+	expect(missing.summary.unavailable).toContain("reporting period");
+	expect(missing.summary.current).toBeNull();
+	expect(missing.summary.history[0].metrics).toBeNull();
+	const first = calculate(usage, {
+		...latest,
+		from: "2024-03-01",
+		to: "2024-03-01",
+	});
+	expect(first.summary.unavailable).toContain("earlier days");
+});
+
+test("a missing fleet member does not suppress a complete service comparison", () => {
+	const usage = reconcile(records);
+	const fleet = calculate(usage, { ...latest, service: null });
+	expect(fleet.summary.unavailable).toContain("reporting period");
+	expect(fleet.summary.current?.requests).toBe(100);
+	expect(fleet.summary.history.at(-1)?.metrics).toBeNull();
+	expect(calculate(usage, latest).summary.unavailable).toBeNull();
+});
