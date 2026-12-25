@@ -19,9 +19,12 @@ Check that `src/data/service-usage.json` exists. If missing, create
 The file must contain an array of daily records. No environment file or
 database is needed.
 
-The dataset and brand assets are excluded from Git. For the original
-branding, place the authorized SVGs in `public/id8nxt-black.svg` and
-`public/id8nxt-white.svg`. Only use the supplied data in a trusted setting.
+Both ID8NXT logos ship with the app. The dashboard uses
+`public/id8nxt-black.svg` in light mode and `public/id8nxt-white.svg` in
+dark mode. The browser tab uses `src/app/icon.svg`, which follows the
+system color scheme. No external logo requests or manual setup are needed.
+
+The dataset stays out of Git. Only use it in a trusted setting.
 Anyone who can reach the app can query the reports.
 
 ```sh
