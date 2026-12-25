@@ -30,8 +30,25 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# local environment and credentials
 .env*
+*.env
+*.env.*
+.envrc*
+.npmrc
+.netrc
+*.key
+*.p12
+*.pfx
+*.jks
+id_rsa*
+id_ed25519*
+credentials*.json
+*service-account*.json
+secrets.*
+secrets/
+.aws/
+.ssh/
 
 # vercel
 .vercel
@@ -39,3 +56,29 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Private workspace notes and tooling
+docs/
+.agents/
+.codex/
+skills-lock.json
+.cache/
+*.log
+
+# Supplied inputs and private assignment material
+service-usage.json
+service-usage*.json.*
+service-usage*.json
+assignment/
+private/
+src/data/
+
+# Playwright and local verification artifacts
+output/
+.playwright/
+.playwright-cli/
+playwright/.auth/
+playwright-report/
+blob-report/
+test-results/
+traces/

@@ -1,3 +1,9 @@
+## Project memory
+
+Read `docs/README.md` and `docs/decisions.md` at the start of each session when present. These private notes are intentionally absent from public checkouts. Follow the current user's instructions and use `docs/implementation-plan.md` for progress. Keep the handoff, decisions and checks current.
+
+Before a local commit, review the staged paths and diff. Exclude credentials, environment files, private inputs, internal notes, screenshots and browser artifacts. Never change environment files directly or indirectly without prior user approval for the specific paths and contents.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
